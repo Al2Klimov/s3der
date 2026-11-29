@@ -1,0 +1,5 @@
+body { font-family: sans-serif; margin: 1em; }
+table { border-collapse: collapse; }
+td, th { border-bottom: 1px solid #ccc; padding: .3em .6em; text-align: left; }
+img.preview { max-height: 3em; max-width: 6em; }
+a.bucket { margin-right: 1em; cursor: pointer; }
