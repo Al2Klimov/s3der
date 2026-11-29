@@ -10,10 +10,20 @@ use serde::Deserialize;
 use serde_json::json;
 
 const INDEX: &str = include_str!("admin.html");
+const CSS: &str = include_str!("admin.css");
+const JS: &str = include_str!("admin.js");
 
 pub fn router(store: Store) -> Router {
     Router::new()
         .route("/", get(|| async { Html(INDEX) }))
+        .route(
+            "/admin.css",
+            get(|| async { ([(header::CONTENT_TYPE, "text/css")], CSS) }),
+        )
+        .route(
+            "/admin.js",
+            get(|| async { ([(header::CONTENT_TYPE, "text/javascript")], JS) }),
+        )
         .route("/api/buckets", get(buckets))
         .route("/api/files", get(files))
         .route("/api/expiry", post(set_expiry))

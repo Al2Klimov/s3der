@@ -125,6 +125,7 @@ impl Store {
     pub async fn get(&self, bucket: &str, path: &str) -> Result<Option<(Meta, Vec<u8>)>> {
         let mut c = self.conn.clone();
         let (m, b): (Option<Vec<u8>>, Option<Vec<u8>>) = redis::pipe()
+            .atomic()
             .get(meta_key(bucket, path))
             .get(content_key(bucket, path))
             .query_async(&mut c)
@@ -137,7 +138,11 @@ impl Store {
 
     pub async fn delete(&self, bucket: &str, path: &str) -> Result<()> {
         let mut c = self.conn.clone();
-        c.del::<_, ()>(&[meta_key(bucket, path), content_key(bucket, path)])
+        redis::pipe()
+            .atomic()
+            .del(&[meta_key(bucket, path), content_key(bucket, path)][..])
+            .ignore()
+            .query_async(&mut c)
             .await
     }
 
@@ -186,6 +191,7 @@ impl Store {
         let mut c = self.conn.clone();
         for chunk in keys.chunks(500) {
             let mut pipe = redis::pipe();
+            pipe.atomic();
             for k in chunk {
                 pipe.get(k).pttl(k);
             }
@@ -231,13 +237,10 @@ impl Store {
                 None => pipe.persist(k),
             };
         }
+        // PERSIST returns 0 for keys without TTL, so check existence in the same transaction
+        pipe.exists(&keys[..]);
         let r: Vec<i64> = pipe.query_async(&mut c).await?;
-        // PERSIST returns 0 for keys without TTL, so check existence separately
-        if at.is_none() {
-            let n: i64 = c.exists(&keys).await?;
-            return Ok(n == 2);
-        }
-        Ok(r.iter().all(|&x| x == 1))
+        Ok(r.last() == Some(&2))
     }
 }
 
